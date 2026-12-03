@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freight Shared</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a dispatch desk between two depots, calm, exact, quick to read.
+   IDEA: the consignment manifest that rides in the truck cab, readable by both ends.
+   PICTURE: the live trucks themselves, inbound and outbound, each with its load list.
+   COLOUR and TYPE: white, ink #101418, one yellow slab for what is heading to you; Manrope.
+   LAYOUT: site switch and figures, then "Coming to you" above "Going out"; one column under 760px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6570,#9aa4ae);--line:light-dark(#e3e6ea,#262d35);--soft:light-dark(#f5f6f8,#171d24);--y:light-dark(#ffd84a,#e8c23a);--yink:#101418;--red:light-dark(#c62d1f,#ff7a6b);--ok:light-dark(#1f8a4c,#5fd38f);--blue:light-dark(#dbe8ff,#1e3352);--green:light-dark(#d9f2e0,#173826);--orange:light-dark(#ffe6cc,#4a3016);--gray:light-dark(#eceef1,#262d35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px;padding-bottom:0}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.who label{font-size:13px;font-weight:700;color:var(--mute)}
+.who select{height:44px;border:2px solid var(--ink);border-radius:8px;padding:0 10px;background:var(--bg);font-weight:800;font-size:16px}
+.sync{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-end}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}.dot.on{background:#2fa35a}.dot.err{background:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin-top:18px}
+.kpi{padding:12px 16px 14px;border-inline-end:1px solid var(--line)}.kpi:last-child{border:0}
+.kpi b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.hot{background:var(--y);color:var(--yink)}.kpi.hot span{color:#3b3a2c}
+.kpi.warn b{color:var(--red)}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--line)}.sync{justify-content:flex-start}}
+</style>
+<header class="band">
+  <div>
+    <h1>Freight Shared</h1>
+    <p class="sub">What's on each truck between our sites: load it here, check it off there.</p>
+  </div>
+  <div class="who">
+    <label for="mySite">I'm at</label><select id="mySite"></select>
+    <button class="btn" id="sitesBtn" type="button">Sites</button>
+    <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt">Connecting…</span></div>
+  </div>
+</header>
+<section class="band" style="padding-top:0;padding-bottom:0">
+  <div class="kpis">
+    <div class="kpi hot"><b id="kIn">–</b><span id="kInL">On the road to you</span></div>
+    <div class="kpi"><b id="kLoad">–</b><span>Being loaded for you</span></div>
+    <div class="kpi"><b id="kOut">–</b><span>Sent by you, on the road</span></div>
+    <div class="kpi warn"><b id="kIss">–</b><span>Items short or damaged</span></div>
+  </div>
+</section>
+
+<style>
+.btn{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.y{background:var(--y);color:var(--yink);border-color:var(--y)}
+.btn.sm{height:36px;padding:0 12px;font-size:14px}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.sh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin:8px 0 12px}
+.sh h2{margin:0;font-size:24px;font-weight:800}
+.sh p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg);cursor:pointer;text-align:left;width:100%;display:flex;flex-direction:column;gap:8px}
+.card:hover{border-color:var(--ink)}
+.card.in{border-left:6px solid var(--y)}
+.ct{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.ct b{font-size:18px;font-weight:800}
+.route{font-size:14px;color:var(--mute)}
+.times{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;font-variant-numeric:tabular-nums}
+.times span{white-space:nowrap}.times i{font-style:normal;color:var(--mute)}
+.items{margin:0;padding:0;list-style:none;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.items li{display:flex;gap:8px;padding:2px 0}.items li .q{font-weight:800;min-width:3.2em;font-variant-numeric:tabular-nums}
+.more{color:var(--mute);font-size:13px}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap;color:var(--ink)}
+.p-Loading{background:var(--gray)}.p-On{background:var(--blue)}.p-Arrived{background:var(--orange)}.p-Unloaded{background:var(--green)}
+.flag{color:var(--red);font-weight:700;font-size:13px}
+.late{color:var(--red);font-weight:700}
+.empty{padding:28px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+details.hist{margin-top:10px}details.hist summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+.ro{font-size:14px;color:var(--mute);margin:0}
+</style>
+<section class="band" style="padding-bottom:8px">
+  <div class="sh"><div><h2 id="inT">Coming to you</h2><p>Trucks being loaded or on the road to your site.</p></div></div>
+  <div class="cards" id="inCards"></div>
+</section>
+<section class="band" style="padding-top:8px">
+  <div class="sh"><div><h2 id="outT">Going out</h2><p>Trucks you're loading or have sent.</p></div><button class="btn pri" id="newBtn" type="button">+ New truck</button></div>
+  <p class="ro" id="roNote" hidden>You can view this board but not change it. Ask the owner for Contributor access.</p>
+  <div class="cards" id="outCards"></div>
+  <details class="hist"><summary id="histS">Unloaded in the last 14 days</summary><div class="cards" id="histCards"></div></details>
+</section>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(780px,calc(100vw - 16px));max-height:calc(100vh - 16px);background:var(--bg);color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(16,20,24,.5)}
+.dw{padding:20px clamp(14px,3vw,26px)}
+.dh{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:12px}
+.dh h3{margin:0;font-size:24px;font-weight:800;line-height:1.15}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+.full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--mute)}
+input,select,textarea{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px;font-weight:500;color:var(--ink)}
+textarea{height:72px;padding:10px;resize:vertical}
+.it{width:100%;border-collapse:collapse;margin-top:6px}
+.it th{font-size:12px;color:var(--mute);text-align:left;padding:4px 4px;border-bottom:2px solid var(--ink)}
+.it td{padding:4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.it input{width:100%;height:40px}
+.it .x{width:40px;height:40px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:20px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:16px}
+.acts div{display:flex;gap:10px;flex-wrap:wrap}
+.err{color:var(--red);font-size:14px;margin:8px 0 0;min-height:1em}
+.info{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;margin:4px 0 12px}.info span{white-space:nowrap}.info i{font-style:normal;color:var(--mute);font-size:13px;display:block}
+.rx{width:100%;border-collapse:collapse}
+.rx td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+.rx .q{font-weight:800;white-space:nowrap;width:4.5em}
+.rx .meta{color:var(--mute);font-size:13px}
+.seg{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.seg button{height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px;font-weight:700}
+.seg button[aria-pressed=true].ok{background:var(--green);border-color:var(--ok)}
+.seg button[aria-pressed=true].short,.seg button[aria-pressed=true].damaged{background:var(--orange);border-color:var(--red)}
+.st{font-size:13px;font-weight:700}.st.ok{color:var(--ok)}.st.bad{color:var(--red)}
+h4{margin:18px 0 6px;font-size:16px;font-weight:800}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;padding:4px 0}
+.msg{background:var(--soft);border-radius:10px;padding:8px 12px;max-width:88%}
+.msg.mine{align-self:flex-end;background:var(--blue)}
+.msg small{display:block;color:var(--mute);font-size:12px}
+.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.send{display:flex;gap:8px;margin-top:8px}.send input{flex:1}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.it .hm{display:none}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9;max-width:calc(100vw - 24px)}
+</style>
+
+<dialog id="viewDlg"><div class="dw">
+  <div class="dh"><div><h3 id="vT"></h3><div class="route" id="vRoute"></div></div><button class="btn" type="button" data-close>Close</button></div>
+  <div class="info" id="vInfo"></div>
+  <div id="vActs" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  <h4 id="vItemsH">On board</h4>
+  <table class="rx"><tbody id="vItems"></tbody></table>
+  <p class="ro" id="vNotes" style="margin-top:10px;white-space:pre-wrap"></p>
+  <h4>Messages about this truck</h4>
+  <div class="msgs" id="vMsgs"></div>
+  <form class="send" id="msgFrm"><input id="msgIn" maxlength="1000" placeholder="e.g. Pallet 3 is the urgent one" aria-label="Message" autocomplete="off"><button class="btn pri" type="submit">Send</button></form>
+  <p class="err" id="vErr" role="alert"></p>
+</div></dialog>
+
+<dialog id="editDlg"><form class="dw" id="frm" novalidate>
+  <div class="dh"><h3 id="eT">New truck</h3><button class="btn" type="button" data-close>Close</button></div>
+  <div class="grid">
+    <label>From<select name="from" id="fFrom"></select></label>
+    <label>To<select name="to" id="fTo"></select></label>
+    <label>Status<select name="status" id="fStatus"></select></label>
+    <label>Departs<input name="depart" type="datetime-local"></label>
+    <label>ETA<input name="eta" type="datetime-local"></label>
+    <label>Con note / ref<input name="ref" maxlength="60" autocomplete="off"></label>
+  </div>
+  <h4>What's on the truck</h4>
+  <table class="it"><thead><tr><th style="width:5.5em">Qty</th><th style="width:7em">Unit</th><th>Description</th><th class="hm">Ref / PO</th><th class="hm">For</th><th></th></tr></thead><tbody id="fItems"></tbody></table>
+  <button class="btn sm" type="button" id="addItem" style="margin-top:8px">+ Add line</button>
+  <label class="full" style="margin-top:14px">Notes for the other site<textarea name="notes" maxlength="2000"></textarea></label>
+  <p class="err" id="fErr" role="alert"></p>
+  <div class="acts"><button class="btn danger" type="button" id="delBtn">Delete truck</button><div><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit" id="saveBtn">Save truck</button></div></div>
+</form></dialog>
+
+<dialog id="sitesDlg"><form class="dw" id="sitesFrm">
+  <div class="dh"><h3>Our sites</h3><button class="btn" type="button" data-close>Close</button></div>
+  <p class="ro" style="margin-bottom:10px">Name each location, one per line. Everyone sees the same list.</p>
+  <textarea id="sitesIn" style="height:120px;width:100%" aria-label="Site names"></textarea>
+  <p class="err" id="sErr" role="alert"></p>
+  <div class="acts"><span></span><button class="btn pri" type="submit">Save sites</button></div>
+</form></dialog>
+<datalist id="units"><option value="pallet"><option value="carton"><option value="each"><option value="bag"><option value="crate"><option value="drum"><option value="kg"><option value="roll"></datalist>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const STATUSES=['Loading','On the road','Arrived','Unloaded'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const localNow=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fmt=s=>{if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s||''))return '';const t=localNow().slice(0,10),d=s.slice(0,10);const day=d===t?'Today':`${s.slice(8,10)}/${s.slice(5,7)}`;return `${day} ${s.slice(11,16)}`};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+let db=null,user=null,me=null,canWrite=true,trucks=[],sites=['Site A','Site B'],sitesDoc=null,mine=store.get('fs.site')||'',names={},viewId=null,msgUnsub=null,msgs=[],editing=null;
+
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,4000)}
+function sync(s,t){$('dot').className='dot'+(s==='on'?' on':s==='err'?' err':'');$('syncTxt').textContent=t}
+const pillCls=s=>'p-'+String(s||'Loading').split(' ')[0];
+const issues=t=>(t.items||[]).filter(i=>i.got==='short'||i.got==='damaged').length;
+const checked=t=>(t.items||[]).filter(i=>i.got).length;
+const isLate=t=>t.status==='On the road'&&t.eta&&t.eta<localNow();
+const recent=t=>t.status==='Unloaded'&&(t.updatedAt||'')>new Date(Date.now()-14*864e5).toISOString();
+
+function renderSites(){
+  if(!sites.includes(mine))mine=sites[0]||'';
+  $('mySite').innerHTML=sites.map(s=>`<option ${s===mine?'selected':''}>${esc(s)}</option>`).join('');
+  const others=sites.filter(s=>s!==mine);
+  $('inT').textContent=`Coming to ${mine||'you'}`;
+  $('outT').textContent=`Going out from ${mine||'you'}`+(others.length===1?` to ${others[0]}`:'');
+}
+
+function card(t,inbound){
+  const its=t.items||[],n=issues(t),c=checked(t);
+  return `<button type="button" class="card ${inbound&&t.status!=='Unloaded'?'in':''}" data-id="${esc(t.id)}">
+    <div class="ct"><div><b>${esc(t.from)} → ${esc(t.to)}</b><div class="route">Weekly run${t.depart?` · leaves ${fmt(t.depart)}`:''}</div></div><span class="pill ${pillCls(t.status)}">${esc(t.status)}</span></div>
+    <div class="times">${t.eta?`<span class="${isLate(t)?'late':''}"><i>ETA</i> ${fmt(t.eta)}</span>`:''}${t.ref?`<span><i>Ref</i> ${esc(t.ref)}</span>`:''}</div>
+    ${its.length?`<ul class="items">${its.slice(0,4).map(i=>`<li><span class="q">${esc(i.qty)} ${esc(i.unit)}</span><span>${esc(i.desc)}</span></li>`).join('')}${its.length>4?`<li class="more">+ ${its.length-4} more lines</li>`:''}</ul>`:'<span class="more">No items listed yet</span>'}
+    ${c?`<span class="${n?'flag':'more'}">${c} of ${its.length} checked off${n?` · ${n} short or damaged`:''}</span>`:''}
+  </button>`;
+}
+
+function render(){
+  renderSites();
+  const live=trucks.filter(t=>t.status!=='Unloaded');
+  const byEta=(a,b)=>(a.eta||'9').localeCompare(b.eta||'9');
+  const inb=live.filter(t=>t.to===mine).sort(byEta),outb=live.filter(t=>t.from===mine).sort(byEta);
+  $('inCards').innerHTML=inb.map(t=>card(t,true)).join('')||`<div class="empty">Nothing heading to ${esc(mine)} right now.</div>`;
+  $('outCards').innerHTML=outb.map(t=>card(t,false)).join('')||`<div class="empty">No trucks going out from ${esc(mine)}.${canWrite?' Start one with “+ New truck”.':''}</div>`;
+  const hist=trucks.filter(t=>recent(t)&&(t.to===mine||t.from===mine)).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+  $('histS').textContent=`Unloaded in the last 14 days (${hist.length})`;
+  $('histCards').innerHTML=hist.map(t=>card(t,t.to===mine)).join('')||'<div class="empty">None yet.</div>';
+  $('kIn').textContent=inb.filter(t=>t.status==='On the road').length;
+  $('kInL').textContent=`On the road to ${mine||'you'}`;
+  $('kLoad').textContent=inb.filter(t=>t.status==='Loading').length;
+  $('kOut').textContent=outb.filter(t=>t.status==='On the road').length;
+  $('kIss').textContent=trucks.filter(t=>(t.to===mine||t.from===mine)&&(t.status!=='Unloaded'||recent(t))).reduce((s,t)=>s+issues(t),0);
+  if(viewId)renderView();
+}
+
+/* ---------- view a truck ---------- */
+function openView(id){
+  viewId=id;msgs=[];renderView();$('viewDlg').showModal();
+  if(msgUnsub){msgUnsub();msgUnsub=null}
+  if(db){try{msgUnsub=db.collection('trucks/'+id+'/msgs').orderBy('at').limit(200).onSnapshot(s=>{msgs=s.docs.map(d=>d.data()||{});renderMsgs();resolveNames(msgs.map(m=>m.by))},()=>{})}catch{}}
+}
+function renderView(){
+  const t=trucks.find(x=>x.id===viewId);if(!t){if($('viewDlg').open){$('viewDlg').close();toast('That truck was deleted')}return}
+  const inbound=t.to===mine,outbound=t.from===mine,its=t.items||[];
+  $('vT').textContent=`${t.from} → ${t.to}`;
+  $('vRoute').innerHTML=`Weekly run · <span class="pill ${pillCls(t.status)}">${esc(t.status)}</span>`;
+  $('vInfo').innerHTML=[['Departs',fmt(t.depart)],['ETA',fmt(t.eta)],['Ref',esc(t.ref)]].filter(x=>x[1]).map(([k,v])=>`<span${k==='ETA'&&isLate(t)?' class="late"':''}><i>${k}</i>${v}</span>`).join('');
+  let a='';
+  if(canWrite){
+    if(outbound&&t.status==='Loading')a+=`<button class="btn y" data-st="On the road">Truck has left</button>`;
+    if(inbound&&t.status==='On the road')a+=`<button class="btn y" data-st="Arrived">Truck has arrived</button>`;
+    if(inbound&&(t.status==='Arrived'||t.status==='On the road')&&its.some(i=>!i.got))a+=`<button class="btn" data-all="1">Tick all received</button>`;
+    if(inbound&&t.status==='Arrived')a+=`<button class="btn pri" data-st="Unloaded">Unloaded and checked</button>`;
+    a+=`<button class="btn" data-edit="1">Edit load</button>`;
+  }
+  $('vActs').innerHTML=a;
+  $('vItemsH').textContent=`On board · ${its.length} line${its.length===1?'':'s'}`+(checked(t)?` · ${checked(t)} checked`:'');
+  const canRx=canWrite&&inbound&&t.status!=='Loading';
+  $('vItems').innerHTML=its.map(i=>`<tr><td class="q">${esc(i.qty)} ${esc(i.unit)}</td><td>${esc(i.desc)}${i.ref||i.forWho?`<div class="meta">${[i.ref&&'Ref '+esc(i.ref),i.forWho&&'For '+esc(i.forWho)].filter(Boolean).join(' · ')}</div>`:''}</td><td>${canRx?`<div class="seg" data-i="${esc(i.id)}">${[['ok','Received'],['short','Short'],['damaged','Damaged']].map(([k,l])=>`<button type="button" class="${k}" data-got="${k}" aria-pressed="${i.got===k}">${l}</button>`).join('')}</div>`:i.got?`<span class="st ${i.got==='ok'?'ok':'bad'}">${i.got==='ok'?'Received':i.got==='short'?'Short':'Damaged'}</span>`:''}</td></tr>`).join('')||'<tr><td class="meta">No items listed yet.</td></tr>';
+  $('vNotes').textContent=t.notes?`Notes: ${t.notes}`:'';
+  $('msgFrm').hidden=!canWrite;
+}
+function renderMsgs(){
+  $('vMsgs').innerHTML=msgs.map(m=>`<div class="msg ${m.by&&m.by===me?'mine':''}"><small>${esc(names[m.by]||'Someone')}${m.site?' at '+esc(m.site):''} · ${esc(fmt(m.at))}</small><p>${esc(m.text)}</p></div>`).join('')||'<p class="ro">No messages yet. Ask a question or flag something about this load.</p>';
+  const el=$('vMsgs');el.scrollTop=el.scrollHeight;
+}
+async function patch(t,data){
+  try{await db.doc('trucks/'+t.id).update({...data,updatedAt:new Date().toISOString(),updatedBy:me||null});return true}
+  catch(e){$('vErr').textContent=e&&e.code==='invalid_argument'?'You don’t have permission to change this board.':'Could not save. Check your connection and try again.';return false}
+}
+$('vActs').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const t=trucks.find(x=>x.id===viewId);if(!t)return;$('vErr').textContent='';
+  if(b.dataset.edit){$('viewDlg').close();openEdit(t);return}
+  b.disabled=true;
+  if(b.dataset.all)await patch(t,{items:(t.items||[]).map(i=>i.got?i:{...i,got:'ok'})});
+  if(b.dataset.st){const d={status:b.dataset.st};if(b.dataset.st==='On the road'&&!t.depart)d.depart=localNow();if(b.dataset.st==='Arrived')d.arrived=localNow();await patch(t,d);if(b.dataset.st==='Unloaded'){$('viewDlg').close();toast(issues(t)?`Unloaded, with ${issues(t)} items flagged`:'Unloaded, all checked')}}
+  b.disabled=false;
+});
+$('vItems').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-got]');if(!b)return;const t=trucks.find(x=>x.id===viewId);if(!t)return;
+  const id=b.closest('.seg').dataset.i,k=b.dataset.got;
+  await patch(t,{items:(t.items||[]).map(i=>i.id===id?{...i,got:i.got===k?null:k}:i)});
+});
+$('msgFrm').addEventListener('submit',async e=>{
+  e.preventDefault();const text=$('msgIn').value.trim();if(!text||!db||!viewId)return;
+  $('msgIn').value='';
+  try{await db.collection('trucks/'+viewId+'/msgs').doc().set({text,by:me||null,site:mine,at:localNow(),ts:new Date().toISOString()})}
+  catch{$('msgIn').value=text;$('vErr').textContent='Message not sent. Try again.'}
+});
+$('viewDlg').addEventListener('close',()=>{viewId=null;if(msgUnsub){msgUnsub();msgUnsub=null}$('vErr').textContent=''});
+
+/* ---------- create / edit ---------- */
+function itemRow(i={}){return `<tr data-i="${esc(i.id||uid())}" data-got="${esc(i.got||'')}"><td><input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${esc(i.qty??'')}" aria-label="Quantity"></td><td><input name="unit" list="units" value="${esc(i.unit??'pallet')}" aria-label="Unit"></td><td><input name="desc" maxlength="200" value="${esc(i.desc??'')}" aria-label="Description"></td><td class="hm"><input name="ref" maxlength="60" value="${esc(i.ref??'')}" aria-label="Ref or PO"></td><td class="hm"><input name="forWho" maxlength="60" value="${esc(i.forWho??'')}" aria-label="For"></td><td><button type="button" class="x" aria-label="Remove line">×</button></td></tr>`}
+function openEdit(t){
+  if(!canWrite)return;editing=t||null;const f=$('frm');f.reset();$('fErr').textContent='';
+  const opts=v=>sites.map(s=>`<option ${s===v?'selected':''}>${esc(s)}</option>`).join('');
+  const other=sites.find(s=>s!==mine)||'';
+  $('fFrom').innerHTML=opts(t?t.from:mine);$('fTo').innerHTML=opts(t?t.to:other);
+  $('fStatus').innerHTML=STATUSES.map(s=>`<option ${s===(t?t.status:'Loading')?'selected':''}>${s}</option>`).join('');
+  for(const k of ['depart','eta','ref','notes'])f.elements[k].value=t?(t[k]||''):'';
+  $('fItems').innerHTML=(t&&t.items&&t.items.length?t.items:[{},{}]).map(itemRow).join('');
+  $('eT').textContent=t?`Edit ${t.from} → ${t.to} load`:'New truck load';$('delBtn').hidden=!t;
+  $('editDlg').showModal();
+}
+$('addItem').addEventListener('click',()=>{$('fItems').insertAdjacentHTML('beforeend',itemRow());$('fItems').lastElementChild.querySelector('[name=qty]').focus()});
+$('fItems').addEventListener('click',e=>{if(e.target.closest('.x'))e.target.closest('tr').remove()});
+$('frm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return;const f=$('frm'),g=k=>f.elements[k].value.trim();
+  if(g('from')===g('to')){$('fErr').textContent='From and To must be different sites.';return}
+  const items=[...$('fItems').rows].map(r=>{const v=n=>r.querySelector(`[name=${n}]`).value.trim();const q=parseFloat(v('qty'));return{id:r.dataset.i,qty:Number.isFinite(q)?q:null,unit:v('unit'),desc:v('desc'),ref:v('ref'),forWho:v('forWho'),got:r.dataset.got||null}}).filter(i=>i.desc||i.qty!=null);
+  if(items.some(i=>!i.desc)){$('fErr').textContent='Each line needs a description.';return}
+  const now=new Date().toISOString();
+  const data={from:g('from'),to:g('to'),status:g('status'),depart:g('depart'),eta:g('eta'),ref:g('ref'),notes:g('notes'),items,updatedAt:now,updatedBy:me||null};
+  $('saveBtn').disabled=true;
+  try{
+    if(editing)await db.doc('trucks/'+editing.id).update(data);
+    else await db.collection('trucks').doc().set({...data,createdAt:now,createdBy:me||null});
+    $('editDlg').close();toast(editing?'Truck updated':`Truck added: ${data.from} → ${data.to}`);
+  }catch(err){$('fErr').textContent=err&&err.code==='invalid_argument'?'You don’t have permission to change this board.':err&&err.code==='quota_exceeded'?'The board is full. Delete old trucks to add more.':'Could not save. Check your connection and try again.'}
+  finally{$('saveBtn').disabled=false}
+});
+$('delBtn').addEventListener('click',async()=>{
+  const b=$('delBtn');if(!editing)return;
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.arm='';b.textContent='Delete truck'},3000);return}
+  try{await db.doc('trucks/'+editing.id).delete();$('editDlg').close();toast('Truck deleted')}catch{$('fErr').textContent='Could not delete. Try again.'}
+});
+
+/* ---------- sites ---------- */
+$('sitesBtn').addEventListener('click',()=>{$('sitesIn').value=sites.join('\n');$('sErr').textContent='';$('sitesDlg').showModal()});
+$('sitesFrm').addEventListener('submit',async e=>{
+  e.preventDefault();const list=[...new Set($('sitesIn').value.split('\n').map(s=>s.trim()).filter(Boolean))].slice(0,20);
+  if(list.length<2){$('sErr').textContent='Add at least two sites.';return}
+  if(!db||!canWrite){$('sErr').textContent='You can’t change the site list.';return}
+  try{await db.doc('config/sites').set({names:list,updatedBy:me||null,updatedAt:new Date().toISOString()});$('sitesDlg').close()}catch{$('sErr').textContent='Could not save. Try again.'}
+});
+$('mySite').addEventListener('change',e=>{mine=e.target.value;store.set('fs.site',mine);render()});
+
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close()});
+document.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openView(c.dataset.id)});
+$('newBtn').addEventListener('click',()=>openEdit(null));
+
+async function resolveNames(ids){
+  ids=[...new Set(ids.filter(i=>i&&!(i in names)))];if(!user||!ids.length)return;
+  try{const ps=await user.profiles(ids);for(const i of ids)names[i]=(ps&&ps[i]&&ps[i].name)||''}catch{}
+  if(viewId)renderMsgs();
+}
+function applyAccess(){$('newBtn').disabled=!canWrite;$('roNote').hidden=canWrite;$('sitesBtn').hidden=!canWrite}
+
+render();$('newBtn').disabled=true;
+
+(async()=>{
+  const timer=setTimeout(()=>sync('err','Can’t reach the shared data yet…'),10000);
+  try{db=await claude.use('db');user=await claude.use('user')}catch{db=null}
+  if(!db){clearTimeout(timer);sync('err','Open this board in Claude, signed in, to see live trucks');return}
+  try{me=user?await user.id():null}catch{}
+  try{const c=user?await user.can('data.write'):null;canWrite=c!==false}catch{}
+  applyAccess();
+  db.doc('config/sites').onSnapshot(s=>{const v=s.exists?s.data():null;if(v&&Array.isArray(v.names)&&v.names.length>=2){sites=v.names.map(String);render()}else if(!s.metadata.fromCache&&canWrite&&!store.get('fs.asked')){store.set('fs.asked','1');$('sitesIn').value=sites.join('\n');$('sitesDlg').showModal()}},()=>{});
+  db.collection('trucks').onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(timer);sync('on','Live · synced between sites')}
+    trucks=snap.docs.map(d=>{const v=d.data()||{};return{id:d.id,...v,from:String(v.from||''),to:String(v.to||''),status:STATUSES.includes(v.status)?v.status:'Loading',items:Array.isArray(v.items)?v.items:[]}});
+    render();
+  },err=>{clearTimeout(timer);sync('err',err&&err.code==='revoked'?'Access to this board has changed':'Lost connection to the shared data');canWrite=false;applyAccess()});
+})();
+}
+</script>
+</body>
+</html>
