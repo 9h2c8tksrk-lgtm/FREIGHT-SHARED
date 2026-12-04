@@ -57,6 +57,7 @@ body.locked .app,body.locked .who .act{display:none}
   <div class="who">
     <label class="act" for="mySite">I'm at</label><select class="act" id="mySite"></select>
     <button class="btn act" id="sitesBtn" type="button">Sites</button>
+    <button class="btn" id="pwBtn" type="button" hidden>Change password</button>
     <button class="btn" id="outBtn" type="button" hidden>Sign out</button>
     <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt">Connecting…</span></div>
   </div>
@@ -200,6 +201,15 @@ h4{margin:18px 0 6px;font-size:16px;font-weight:800}
   <textarea id="sitesIn" style="height:120px;width:100%" aria-label="Site names"></textarea>
   <p class="err" id="sErr" role="alert"></p>
   <div class="acts"><span></span><button class="btn pri" type="submit">Save sites</button></div>
+</form></dialog>
+<dialog id="pwDlg"><form class="dw" id="pwFrm">
+  <div class="dh"><h3>Change password</h3><button class="btn" type="button" data-close>Close</button></div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr)">
+    <label>New password<input id="pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Type it again<input id="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+  </div>
+  <p class="err" id="pwErr" role="alert"></p>
+  <div class="acts"><span></span><button class="btn pri" type="submit" id="pwSave">Save password</button></div>
 </form></dialog>
 <datalist id="units"><option value="pallet"><option value="carton"><option value="each"><option value="bag"><option value="crate"><option value="drum"><option value="kg"><option value="roll"></datalist>
 <div class="toast" id="toast" hidden></div>
@@ -425,13 +435,22 @@ $('linkBtn').addEventListener('click',async()=>{
   if(error){$('gateErr').textContent=error.status===429?'Too many tries. Wait a minute and try again.':'Could not send the link. Ask the board owner to set you up with a password instead.';return}
   $('gateFrm').outerHTML=`<p class="ok">Check your inbox: we sent a sign-in link to ${esc(email)}. Open it on this device.</p>`;
 });
+$('pwBtn').addEventListener('click',()=>{$('pwFrm').reset();$('pwErr').textContent='';$('pwDlg').showModal()});
+$('pwFrm').addEventListener('submit',async e=>{
+  e.preventDefault();const a=$('pw1').value,b=$('pw2').value;
+  if(a.length<8){$('pwErr').textContent='Use at least 8 characters.';return}
+  if(a!==b){$('pwErr').textContent='The two passwords don’t match.';return}
+  $('pwSave').disabled=true;const {error}=await sb.auth.updateUser({password:a});$('pwSave').disabled=false;
+  if(error){$('pwErr').textContent=error.code==='same_password'?'That’s already your password.':error.code==='weak_password'?'That password is too weak. Try a longer one.':'Could not change the password. Try again.';return}
+  $('pwDlg').close();toast('Password changed');
+});
 $('outBtn').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 
 async function start(session){
-  if(!session){me=null;$('outBtn').hidden=true;sync('','Signed out');lock('signin');return}
+  if(!session){me=null;$('outBtn').hidden=true;$('pwBtn').hidden=true;sync('','Signed out');lock('signin');return}
   if(me===session.user.id)return;
   me=session.user.id;const email=(session.user.email||'').toLowerCase();myName=email.split('@')[0]||email;
-  $('outBtn').hidden=false;sync('','Connecting…');
+  $('outBtn').hidden=false;$('pwBtn').hidden=false;sync('','Connecting…');
   const {data,error}=await sb.from('fs_members').select('email').eq('email',email).maybeSingle();
   if(error){me=null;sync('err','Can’t reach the shared data. Reload to try again.');return}
   if(!data){$('gateWho').textContent=email;sync('err','Not approved');lock('denied');return}
