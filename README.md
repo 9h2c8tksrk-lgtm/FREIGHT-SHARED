@@ -8,7 +8,7 @@ Live at **https://9h2c8tksrk-lgtm.github.io/FREIGHT-SHARED/** (GitHub Pages, fro
 
 - `index.html` is the whole app: one page, no build step.
 - Data, sign-in and live updates come from Supabase (tables starting with `fs_`). Schema: `supabase/schema.sql`.
-- People sign in with an emailed link. Only emails on the approved list (`fs_members`) can see or change trucks.
+- People sign in with email + password (accounts created in Supabase → Authentication → Users → Add user, with Auto Confirm ticked), or with an emailed link once email sending works. Only emails on the approved list (`fs_members`) can see or change trucks.
 
 ## Approving people
 

@@ -64,8 +64,8 @@ body.locked .app,body.locked .who .act{display:none}
 <section class="band gate" id="gate" hidden>
   <div id="gateIn">
     <h2>Sign in</h2>
-    <p class="ro">Enter your work email and we'll send you a sign-in link. Only approved emails can see the board.</p>
-    <form id="gateFrm"><label>Email<input id="gateEmail" type="email" autocomplete="email" required></label><button class="btn pri" type="submit" id="gateBtn">Email me a sign-in link</button></form>
+    <p class="ro">Sign in with your work email and password. Only approved emails can see the board.</p>
+    <form id="gateFrm"><label>Email<input id="gateEmail" type="email" autocomplete="username" required></label><label>Password<input id="gatePw" type="password" autocomplete="current-password"></label><button class="btn pri" type="submit" id="gateBtn">Sign in</button><button class="btn" type="button" id="linkBtn">No password? Email me a sign-in link</button></form>
     <p class="err" id="gateErr" role="alert"></p>
   </div>
   <div id="gateNo" hidden>
@@ -410,11 +410,19 @@ function lock(state){
   $('gate').hidden=state==='app';$('gateIn').hidden=state!=='signin';$('gateNo').hidden=state!=='denied';
 }
 $('gateFrm').addEventListener('submit',async e=>{
-  e.preventDefault();const email=$('gateEmail').value.trim().toLowerCase();if(!email)return;
+  e.preventDefault();const email=$('gateEmail').value.trim().toLowerCase(),password=$('gatePw').value;if(!email)return;
+  if(!password){$('gateErr').textContent='Enter your password, or use the email link below.';$('gatePw').focus();return}
   $('gateBtn').disabled=true;$('gateErr').textContent='';
-  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  const {error}=await sb.auth.signInWithPassword({email,password});
   $('gateBtn').disabled=false;
-  if(error){$('gateErr').textContent=error.status===429?'Too many tries. Wait a minute and try again.':'Could not send the link. Check the email and try again.';return}
+  if(error)$('gateErr').textContent=error.status===429?'Too many tries. Wait a minute and try again.':error.status===400?'Email or password is wrong.':'Could not sign in. Check your connection and try again.';
+});
+$('linkBtn').addEventListener('click',async()=>{
+  const email=$('gateEmail').value.trim().toLowerCase();if(!email||!$('gateEmail').checkValidity()){$('gateErr').textContent='Enter your email first.';$('gateEmail').focus();return}
+  $('linkBtn').disabled=true;$('gateErr').textContent='';
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  $('linkBtn').disabled=false;
+  if(error){$('gateErr').textContent=error.status===429?'Too many tries. Wait a minute and try again.':'Could not send the link. Ask the board owner to set you up with a password instead.';return}
   $('gateFrm').outerHTML=`<p class="ok">Check your inbox: we sent a sign-in link to ${esc(email)}. Open it on this device.</p>`;
 });
 $('outBtn').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
